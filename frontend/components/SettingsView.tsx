@@ -135,7 +135,7 @@ import DeleteAccountModal from './DeleteAccountModal';
 import AccountManagerModal from './AccountManagerModal';
 import UpgradeProModal from './UpgradeProModal';
 import PinSetupModal, { PinModalMode } from './PinSetupModal';
-import { useProStatus, getCurrentTier, TIER_LIMITS } from '@/lib/billing';
+import { useProStatus, getCurrentTier, TIER_LIMITS, openUpgradeProModal } from '@/lib/billing';
 import { SubAccount } from '@/lib/types';
 import {
   ThemeMode,
@@ -1730,7 +1730,7 @@ export default function SettingsView({
           {/* CashFlow Pro Membership Card */}
           <button
             type="button"
-            onClick={() => setIsProModalOpen(true)}
+            onClick={() => openUpgradeProModal()}
             className="w-full text-left p-3.5 rounded-[12px] bg-slate-900 dark:bg-slate-800/95 hover:bg-slate-800 dark:hover:bg-slate-800 text-white border border-slate-800 dark:border-slate-700/80 shadow-sm transition-all flex items-center justify-between gap-3 active:scale-[0.99]"
           >
             <div className="flex items-center gap-3 min-w-0">

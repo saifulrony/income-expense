@@ -156,10 +156,88 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
   }, []);
 
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
+
+  const handleOpenUpgradeModal = useCallback(() => {
+    setIsUpgradeModalOpen(true);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('upgrade') !== 'pro') {
+        url.searchParams.set('upgrade', 'pro');
+        window.history.pushState({ modal: 'pro' }, '', url.pathname + '?' + url.searchParams.toString() + url.hash);
+      }
+    }
+  }, []);
+
+  const handleCloseUpgradeModal = useCallback(() => {
+    setIsUpgradeModalOpen(false);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      const hadQuery =
+        url.searchParams.has('upgrade') ||
+        url.searchParams.has('modal') ||
+        url.searchParams.has('plan') ||
+        url.hash === '#pro' ||
+        url.hash === '#upgrade';
+
+      if (hadQuery) {
+        url.searchParams.delete('upgrade');
+        url.searchParams.delete('modal');
+        url.searchParams.delete('plan');
+        if (url.hash === '#pro' || url.hash === '#upgrade') {
+          url.hash = '';
+        }
+        const cleanQuery = url.searchParams.toString();
+        const cleanUrl = url.pathname + (cleanQuery ? '?' + cleanQuery : '') + url.hash;
+        window.history.replaceState({}, '', cleanUrl);
+      }
+    }
+  }, []);
+
   useEffect(() => {
-    const onOpenUpgrade = () => setIsUpgradeModalOpen(true);
-    window.addEventListener(OPEN_UPGRADE_MODAL_EVENT, onOpenUpgrade);
-    return () => window.removeEventListener(OPEN_UPGRADE_MODAL_EVENT, onOpenUpgrade);
+    window.addEventListener(OPEN_UPGRADE_MODAL_EVENT, handleOpenUpgradeModal);
+    return () => window.removeEventListener(OPEN_UPGRADE_MODAL_EVENT, handleOpenUpgradeModal);
+  }, [handleOpenUpgradeModal]);
+
+  // Deep-link query (?upgrade=pro | ?modal=pro | #pro) and browser back-button sync
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const checkProUrlQuery = () => {
+      const params = new URLSearchParams(window.location.search);
+      const isProQuery =
+        params.get('upgrade') === 'pro' ||
+        params.get('upgrade') === 'true' ||
+        params.get('modal') === 'pro' ||
+        params.get('plan') === 'pro' ||
+        window.location.hash === '#pro' ||
+        window.location.hash === '#upgrade';
+
+      if (isProQuery) {
+        setIsUpgradeModalOpen(true);
+      }
+    };
+
+    checkProUrlQuery();
+
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const hasPro =
+        params.get('upgrade') === 'pro' ||
+        params.get('upgrade') === 'true' ||
+        params.get('modal') === 'pro' ||
+        params.get('plan') === 'pro' ||
+        window.location.hash === '#pro' ||
+        window.location.hash === '#upgrade';
+
+      if (!hasPro) {
+        setIsUpgradeModalOpen(false);
+      } else {
+        setIsUpgradeModalOpen(true);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   useEffect(() => {
@@ -1208,7 +1286,7 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
 
             <UpgradeProModal
               isOpen={isUpgradeModalOpen}
-              onClose={() => setIsUpgradeModalOpen(false)}
+              onClose={handleCloseUpgradeModal}
             />
           </>
         );
