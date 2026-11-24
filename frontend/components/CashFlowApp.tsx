@@ -59,7 +59,14 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
   const [selectedPeriod, setSelectedPeriod] = useState('all');
 
   // Sub-Accounts (Multi-Ledger: Personal, Family, Business)
-  const [accounts, setAccounts] = useState<SubAccount[]>([]);
+  const [accounts, setAccounts] = useState<SubAccount[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        return OfflineStorage.getAccounts();
+      } catch {}
+    }
+    return [];
+  });
   const [activeAccountId, setActiveAccountId] = useState<string>('all');
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
 
@@ -67,21 +74,60 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
   const [isLocked, setIsLocked] = useState(false);
   const [securityPin, setSecurityPin] = useState<string | null>(null);
 
-  // App Data
-  const [summary, setSummary] = useState<SummaryData>({
-    total_income: 0,
-    total_expense: 0,
-    net_balance: 0,
-    income_count: 0,
-    expense_count: 0,
-    total_count: 0,
-    period: 'all',
+  // App Data with instant cached hydration to prevent "No transactions" flash
+  const [summary, setSummary] = useState<SummaryData>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const acc = localStorage.getItem('active_account_id') || 'all';
+        return OfflineStorage.getSummary('all', acc);
+      } catch {}
+    }
+    return {
+      total_income: 0,
+      total_expense: 0,
+      net_balance: 0,
+      income_count: 0,
+      expense_count: 0,
+      total_count: 0,
+      period: 'all',
+    };
   });
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [deletedTransactions, setDeletedTransactions] = useState<Transaction[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [budgetOverview, setBudgetOverview] = useState<BudgetOverview | null>(null);
+  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const acc = localStorage.getItem('active_account_id') || 'all';
+        return OfflineStorage.getTransactions({ account_id: acc });
+      } catch {}
+    }
+    return [];
+  });
+  const [deletedTransactions, setDeletedTransactions] = useState<Transaction[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const acc = localStorage.getItem('active_account_id') || 'all';
+        return OfflineStorage.getDeletedTransactions(acc);
+      } catch {}
+    }
+    return [];
+  });
+  const [categories, setCategories] = useState<Category[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        return OfflineStorage.getCategories();
+      } catch {}
+    }
+    return [];
+  });
+  const [budgetOverview, setBudgetOverview] = useState<BudgetOverview | null>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        return OfflineStorage.getBudgets();
+      } catch {}
+    }
+    return null;
+  });
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [initialDataLoaded, setInitialDataLoaded] = useState(false);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -174,19 +220,54 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
 
   // Check auth and PIN lock on startup
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setAuthChecking(false);
-    }, 1500);
+    let isMounted = true;
 
-    checkAuth().finally(() => {
-      clearTimeout(timer);
-      setAuthChecking(false);
-    });
+    // Safety fallback timer so UI never gets stuck
+    const safetyTimer = setTimeout(() => {
+      if (isMounted) {
+        setInitialDataLoaded(true);
+        setAuthChecking(false);
+      }
+    }, 2000);
 
-    return () => clearTimeout(timer);
+    checkAuth()
+      .then((resolvedUser) => {
+        if (!isMounted) return;
+        clearTimeout(safetyTimer);
+        if (resolvedUser) {
+          const acc = (typeof window !== 'undefined' ? localStorage.getItem('active_account_id') : null) || 'all';
+          const localSum = OfflineStorage.getSummary(selectedPeriod, acc);
+          const localTxs = OfflineStorage.getTransactions({ account_id: acc });
+          const localDeletedTxs = OfflineStorage.getDeletedTransactions(acc);
+          const localCats = OfflineStorage.getCategories();
+          const localBuds = OfflineStorage.getBudgets();
+          const localAccs = OfflineStorage.getAccounts();
+
+          setSummary(localSum);
+          setTransactions(localTxs);
+          setDeletedTransactions(localDeletedTxs);
+          setCategories(localCats);
+          setBudgetOverview(localBuds);
+          setAccounts(localAccs);
+        }
+        setInitialDataLoaded(true);
+        setAuthChecking(false);
+      })
+      .catch(() => {
+        if (isMounted) {
+          clearTimeout(safetyTimer);
+          setInitialDataLoaded(true);
+          setAuthChecking(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+      clearTimeout(safetyTimer);
+    };
   }, []);
 
-  const checkAuth = async () => {
+  const checkAuth = async (): Promise<User | null> => {
     try {
       if (typeof window !== 'undefined') {
         applyTheme();
@@ -212,18 +293,21 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
       const token = await getAuthToken();
       if (!token && !hasGuestMode) {
         setUser(null);
-        return;
+        return null;
       }
 
+      let activeUser: User | null = null;
       if (hasGuestMode && (!token || token === 'offline_device_token')) {
         if (typeof window !== 'undefined') {
           localStorage.setItem('cashflow_guest_mode', 'true');
         }
         setAppMode('offline');
         const localUser = OfflineStorage.getUser();
+        activeUser = localUser;
         setUser(localUser);
       } else {
         const res = await api.getProfile();
+        activeUser = res.user;
         setUser(res.user);
       }
 
@@ -239,6 +323,8 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
           loadAppData();
         }
       }).catch(() => {});
+
+      return activeUser;
     } catch {
       // Fallback to local guest user if available
       const localUser = OfflineStorage.getUser();
@@ -248,8 +334,10 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
         }
         setAppMode('offline');
         setUser(localUser);
+        return localUser;
       } else {
         setUser(null);
+        return null;
       }
     }
   };
@@ -775,7 +863,7 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
     );
   }
 
-  if (authChecking) {
+  if (authChecking || (!initialDataLoaded && user)) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center">
         <Loader2 className="w-8 h-8 text-emerald-600 animate-spin mb-2" />
@@ -860,6 +948,7 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
                   onEditTransaction={handleEditTransaction}
                   onDeleteTransaction={handleDeleteTransaction}
                   onBatchDeleteTransaction={handleBatchDeleteTransactions}
+                  isLoading={!initialDataLoaded || isRefreshing}
                 />
               )}
 

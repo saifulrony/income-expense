@@ -20,6 +20,7 @@ import {
 import { formatAmount } from '@/lib/currency';
 import { useTranslation } from '@/lib/i18n';
 import { triggerHaptic } from '@/lib/haptics';
+import AdSlot from './AdSlot';
 
 export type SpeedDialMethod = 'scanner' | 'voice' | 'ai' | 'manual';
 
@@ -555,6 +556,12 @@ const BottomNav = React.memo(function BottomNav({
     );
   };
 
+  const renderBottomMenuAd = () => (
+    <div className="w-full mt-1.5 pt-1 border-t border-slate-100/90 dark:border-slate-800/90 empty:hidden">
+      <AdSlot placement="below_bottom_menu" />
+    </div>
+  );
+
   // 1. Dual Action Buttons Dock: 2 buttons taking the whole bottom width without tab bar
   if (barStyle === 'inout') {
     return (
@@ -594,6 +601,7 @@ const BottomNav = React.memo(function BottomNav({
               <span className="truncate">{outLabel}</span>
             </button>
           </div>
+          {renderBottomMenuAd()}
         </div>
       </div>
     );
@@ -646,6 +654,7 @@ const BottomNav = React.memo(function BottomNav({
               );
             })}
           </div>
+          {renderBottomMenuAd()}
         </div>
       </div>
     );
@@ -1538,6 +1547,7 @@ const BottomNav = React.memo(function BottomNav({
             );
           })}
         </div>
+        {renderBottomMenuAd()}
       </div>
     </div>
   );

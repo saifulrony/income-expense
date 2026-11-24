@@ -40,6 +40,7 @@ interface RecordLedgerProps {
   showHeader?: boolean;
   onViewReceipt?: (imageUrl: string) => void;
   onOpenCalendar?: () => void;
+  isLoading?: boolean;
 }
 
 /** Touch row that swipes left to reveal a delete action (mobile). */
@@ -161,6 +162,7 @@ const RecordLedger = React.memo(function RecordLedger({
   showHeader = true,
   onViewReceipt,
   onOpenCalendar,
+  isLoading = false,
 }: RecordLedgerProps) {
   const symbol = getCurrencySymbol(currency);
   const { inLabel, outLabel } = useFlowLabels();
@@ -931,6 +933,17 @@ const RecordLedger = React.memo(function RecordLedger({
       </SwipeRow>
     );
   };
+
+  // Skeleton loader when data is refreshing/fetching so "No transactions" doesn't blink
+  if (isLoading && transactions.length === 0) {
+    return (
+      <div className="space-y-2.5 py-2">
+        <div className="h-16 bg-slate-100 dark:bg-slate-800/60 rounded-[10px] animate-pulse border border-slate-200/60 dark:border-slate-800/80" />
+        <div className="h-16 bg-slate-100 dark:bg-slate-800/60 rounded-[10px] animate-pulse border border-slate-200/60 dark:border-slate-800/80" />
+        <div className="h-16 bg-slate-100 dark:bg-slate-800/60 rounded-[10px] animate-pulse border border-slate-200/60 dark:border-slate-800/80" />
+      </div>
+    );
+  }
 
   if (transactions.length === 0) {
     return (

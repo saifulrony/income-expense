@@ -28,6 +28,7 @@ interface DashboardViewProps {
   onEditTransaction: (tx: Transaction) => void;
   onDeleteTransaction: (id: string) => void;
   onBatchDeleteTransaction?: (ids: string[]) => void;
+  isLoading?: boolean;
 }
 
 export default function DashboardView({
@@ -47,6 +48,7 @@ export default function DashboardView({
   onEditTransaction,
   onDeleteTransaction,
   onBatchDeleteTransaction,
+  isLoading = false,
 }: DashboardViewProps) {
   const symbol = getCurrencySymbol(user.currency);
   const { t } = useTranslation();
@@ -185,6 +187,7 @@ export default function DashboardView({
           emptyMessage={emptyPeriodMessage}
           showHeader={true}
           onOpenCalendar={onNavigateToCalendar}
+          isLoading={isLoading}
         />
         {/* Bottom Banner Slot */}
         <AdSlot placement="cashflow_bottom" className="mt-3" />
