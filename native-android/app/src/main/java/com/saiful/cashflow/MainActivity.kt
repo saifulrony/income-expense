@@ -1,0 +1,302 @@
+package com.saiful.cashflow
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.saiful.cashflow.data.local.TransactionEntity
+import com.saiful.cashflow.ui.CashFlowViewModel
+import com.saiful.cashflow.ui.components.TransactionSheet
+import com.saiful.cashflow.ui.components.UpgradeProDialog
+import com.saiful.cashflow.ui.i18n.AppStrings
+import com.saiful.cashflow.ui.screens.*
+import com.saiful.cashflow.ui.theme.CashFlowTheme
+import kotlinx.coroutines.launch
+
+enum class AppRoute(val title: String, val icon: ImageVector) {
+    HOME("Home", Icons.Default.Home),
+    HISTORY("History", Icons.Default.History),
+    ANALYTICS("Analytics", Icons.Default.BarChart),
+    CALENDAR("Calendar", Icons.Default.CalendarMonth),
+    ACCOUNTS("Accounts", Icons.Default.AccountBalanceWallet),
+    CATEGORIES("Categories", Icons.Default.Category),
+    BUDGETS("Budgets", Icons.Default.TrackChanges),
+    RECURRING("Recurring", Icons.Default.Repeat),
+    DEBTS("Debts & Loans", Icons.Default.Handshake),
+    GOALS("Savings Goals", Icons.Default.Flag),
+    REMINDERS("Reminders", Icons.Default.Notifications),
+    WARRANTIES("Warranties", Icons.Default.VerifiedUser),
+    SHOPPING("Shopping List", Icons.Default.ShoppingCart),
+    NOTES("Notes", Icons.Default.EditNote),
+    CALCULATOR("Cash Calculator", Icons.Default.Calculate),
+    TRASH("Trash", Icons.Default.Delete),
+    SETTINGS("Settings", Icons.Default.Settings)
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val vm: CashFlowViewModel = viewModel()
+            val themeMode by vm.themeMode.collectAsState()
+            val isLocked by vm.isLocked.collectAsState()
+            val isAuthenticated by vm.isAuthenticated.collectAsState()
+
+            CashFlowTheme(themeMode = themeMode) {
+                when {
+                    isLocked -> PinLockScreen(onVerifyPin = vm::unlockWithPin)
+                    !isAuthenticated -> AuthScreen(
+                        onLogin = vm::login,
+                        onRegister = vm::register,
+                        onContinueGuest = vm::continueAsGuest
+                    )
+                    else -> CashFlowMainShell(vm)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CashFlowMainShell(vm: CashFlowViewModel) {
+    var currentRoute by remember { mutableStateOf(AppRoute.HOME) }
+    var showSheet by remember { mutableStateOf(false) }
+    var showProModal by remember { mutableStateOf(false) }
+    var sheetInitialType by remember { mutableStateOf("expense") }
+    var editingTx by remember { mutableStateOf<TransactionEntity?>(null) }
+
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    val summary by vm.summary.collectAsState()
+    val filteredTxs by vm.filteredTransactions.collectAsState()
+    val accountTxs by vm.accountFilteredTransactions.collectAsState()
+    val accounts by vm.accounts.collectAsState()
+    val activeAccountId by vm.activeAccountId.collectAsState()
+    val deletedTxs by vm.deletedTransactions.collectAsState()
+    val categories by vm.categories.collectAsState()
+    val budgets by vm.budgets.collectAsState()
+    val recurringList by vm.recurringList.collectAsState()
+    val debts by vm.debts.collectAsState()
+    val goals by vm.goals.collectAsState()
+    val reminders by vm.reminders.collectAsState()
+    val notes by vm.notes.collectAsState()
+    val shoppingItems by vm.shoppingItems.collectAsState()
+    val warranties by vm.warranties.collectAsState()
+    val selectedPeriod by vm.selectedPeriod.collectAsState()
+    val currencySymbol by vm.currencySymbol.collectAsState()
+    val themeMode by vm.themeMode.collectAsState()
+    val lang by vm.languageCode.collectAsState()
+    val isPro by vm.isPro.collectAsState()
+    val activeAd by vm.activeAd.collectAsState()
+    val pendingCount by vm.pendingSyncCount.collectAsState()
+    val isSyncing by vm.isSyncing.collectAsState()
+    val statusMsg by vm.statusMessage.collectAsState()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(statusMsg) {
+        if (statusMsg != null) {
+            snackbarHostState.showSnackbar(statusMsg!!)
+            vm.clearMessage()
+        }
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Column(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 12.dp)
+                ) {
+                    Text(
+                        text = "CashFlow Native",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                    )
+                    HorizontalDivider()
+                    Spacer(Modifier.height(8.dp))
+                    for (route in AppRoute.entries) {
+                        NavigationDrawerItem(
+                            label = { Text(route.title) },
+                            selected = currentRoute == route,
+                            icon = { Icon(route.icon, contentDescription = null) },
+                            onClick = {
+                                currentRoute = route
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+    ) {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                            Icon(Icons.Default.Menu, contentDescription = "Menu")
+                        }
+                    },
+                    title = {
+                        Text(
+                            text = when (currentRoute) {
+                                AppRoute.HOME -> "CashFlow"
+                                AppRoute.HISTORY -> AppStrings.get("history", lang)
+                                AppRoute.ANALYTICS -> AppStrings.get("analytics", lang)
+                                AppRoute.SETTINGS -> AppStrings.get("settings", lang)
+                                else -> currentRoute.title
+                            },
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    },
+                    actions = {
+                        IconButton(onClick = { currentRoute = AppRoute.CALENDAR }) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = "Calendar")
+                        }
+                        IconButton(onClick = vm::syncNow, enabled = !isSyncing) {
+                            if (isSyncing) {
+                                CircularProgressIndicator(modifier = Modifier.padding(4.dp).size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Default.Refresh, contentDescription = "Sync")
+                            }
+                        }
+                    }
+                )
+            },
+            floatingActionButton = {
+                if (currentRoute in listOf(AppRoute.HOME, AppRoute.HISTORY, AppRoute.CALENDAR)) {
+                    FloatingActionButton(
+                        onClick = {
+                            editingTx = null
+                            sheetInitialType = "expense"
+                            showSheet = true
+                        },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Add Record")
+                    }
+                }
+            },
+            bottomBar = {
+                NavigationBar {
+                    listOf(
+                        Triple(AppRoute.HOME, AppStrings.get("home", lang), Icons.Default.Home),
+                        Triple(AppRoute.HISTORY, AppStrings.get("history", lang), Icons.Default.History),
+                        Triple(AppRoute.ANALYTICS, AppStrings.get("analytics", lang), Icons.Default.BarChart),
+                        Triple(AppRoute.SETTINGS, AppStrings.get("settings", lang), Icons.Default.Settings)
+                    ).forEach { (route, label, icon) ->
+                        NavigationBarItem(
+                            selected = currentRoute == route,
+                            onClick = { currentRoute = route },
+                            icon = { Icon(icon, contentDescription = label) },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Box(modifier = Modifier.padding(innerPadding)) {
+                when (currentRoute) {
+                    AppRoute.HOME -> DashboardScreen(
+                        summary = summary,
+                        transactions = filteredTxs,
+                        currencySymbol = currencySymbol,
+                        lang = lang,
+                        selectedPeriod = selectedPeriod,
+                        activeAd = activeAd,
+                        onDismissAd = vm::dismissAd,
+                        onPeriodChange = vm::setPeriod,
+                        onOpenAdd = { type -> editingTx = null; sheetInitialType = type; showSheet = true },
+                        onEditTransaction = { tx -> editingTx = tx; sheetInitialType = tx.type; showSheet = true }
+                    )
+                    AppRoute.HISTORY -> HistoryScreen(
+                        transactions = accountTxs,
+                        currencySymbol = currencySymbol,
+                        lang = lang,
+                        onEditTransaction = { tx -> editingTx = tx; sheetInitialType = tx.type; showSheet = true }
+                    )
+                    AppRoute.ANALYTICS -> AnalyticsScreen(accountTxs, currencySymbol, lang)
+                    AppRoute.CALENDAR -> CalendarScreen(
+                        transactions = accountTxs,
+                        currencySymbol = currencySymbol,
+                        lang = lang,
+                        onEditTransaction = { tx -> editingTx = tx; sheetInitialType = tx.type; showSheet = true }
+                    )
+                    AppRoute.ACCOUNTS -> AccountsScreen(accounts, activeAccountId, vm::selectAccount, vm::addAccount, vm::deleteAccount)
+                    AppRoute.CATEGORIES -> CategoriesScreen(categories, vm::addCategory, vm::deleteCategory)
+                    AppRoute.BUDGETS -> BudgetsScreen(budgets, categories, accountTxs, currencySymbol, lang, vm::setBudget, vm::deleteBudget)
+                    AppRoute.RECURRING -> RecurringScreen(recurringList, categories, currencySymbol, lang, vm::addRecurring, vm::toggleRecurring, vm::deleteRecurring)
+                    AppRoute.DEBTS -> DebtsScreen(debts, currencySymbol, lang, vm::saveDebt, vm::toggleDebtSettled, vm::deleteDebt)
+                    AppRoute.GOALS -> GoalsScreen(goals, currencySymbol, lang, vm::saveGoal, vm::addGoalContribution, vm::deleteGoal)
+                    AppRoute.REMINDERS -> RemindersScreen(reminders, currencySymbol, lang, vm::saveReminder, vm::toggleReminder, vm::deleteReminder)
+                    AppRoute.WARRANTIES -> WarrantiesScreen(warranties, vm::saveWarranty, vm::deleteWarranty)
+                    AppRoute.SHOPPING -> ShoppingScreen(shoppingItems, currencySymbol, lang, vm::addShoppingItem, vm::toggleShoppingItem, vm::deleteShoppingItem, vm::clearCheckedShopping)
+                    AppRoute.NOTES -> NotesScreen(notes, vm::saveNote, vm::toggleNotePin, vm::deleteNote)
+                    AppRoute.CALCULATOR -> CashCalculatorScreen(currencySymbol, lang)
+                    AppRoute.TRASH -> TrashScreen(deletedTxs, currencySymbol, lang, vm::restoreTrash, vm::permanentDeleteTrash, vm::emptyTrash)
+                    AppRoute.SETTINGS -> SettingsScreen(
+                        prefs = vm.prefs,
+                        themeMode = themeMode,
+                        languageCode = lang,
+                        isPro = isPro,
+                        pendingSyncCount = pendingCount,
+                        isSyncing = isSyncing,
+                        onThemeChange = vm::updateTheme,
+                        onLanguageChange = vm::updateLanguage,
+                        onCurrencyChange = vm::updateCurrency,
+                        onApiUrlChange = vm::updateApiUrl,
+                        onSetPin = vm::setSecurityPin,
+                        onSyncNow = vm::syncNow,
+                        onOpenProModal = { showProModal = true },
+                        onExportJson = vm::getBackupJson,
+                        onLogout = vm::logout
+                    )
+                }
+            }
+        }
+    }
+
+    if (showSheet) {
+        TransactionSheet(
+            existing = editingTx,
+            initialType = sheetInitialType,
+            categories = categories,
+            currencySymbol = currencySymbol,
+            onDismiss = { showSheet = false },
+            onSave = { amount, type, category, method, note, dateMs ->
+                vm.saveTransaction(editingTx, amount, type, category, method, note, dateMs)
+            },
+            onDelete = { id -> vm.deleteTransaction(id) }
+        )
+    }
+
+    if (showProModal) {
+        UpgradeProDialog(
+            isPro = isPro,
+            onActivatePro = vm::activateProDemo,
+            onDismiss = { showProModal = false }
+        )
+    }
+}
