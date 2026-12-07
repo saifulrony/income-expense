@@ -447,7 +447,8 @@ export default function AdSlot({ placement = 'cashflow_dashboard', className = '
   // 1. POPUP MODAL FORMAT
   if (ad.display_format === 'popup_modal') {
     const duration = totalDuration || Number(ad.auto_close_seconds) || (autoCloseSecondsLeft > 0 ? autoCloseSecondsLeft : 6);
-    const currentCountdown = autoCloseSecondsLeft > 0 ? autoCloseSecondsLeft : closeSecondsLeft;
+    const hasActiveTimer = (closeSecondsLeft > 0) || (autoCloseSecondsLeft > 0);
+    const currentCountdown = closeSecondsLeft > 0 ? closeSecondsLeft : autoCloseSecondsLeft;
     const progressPct = duration > 0
       ? Math.max(0, Math.min(100, ((duration - (autoCloseSecondsLeft > 0 ? autoCloseSecondsLeft : 0)) / duration) * 100))
       : 100;
@@ -456,42 +457,40 @@ export default function AdSlot({ placement = 'cashflow_dashboard', className = '
       <div
         className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
         onClick={(e) => {
-          if (e.target === e.currentTarget && closeSecondsLeft <= 0) {
+          if (e.target === e.currentTarget && !hasActiveTimer) {
             setIsDismissed(true);
           }
         }}
       >
         <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 overflow-hidden text-center">
           {/* Top Progress Bar Loader showing remaining time */}
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-slate-100 dark:bg-slate-800">
-            <div
-              className="h-full bg-gradient-to-r from-emerald-500 via-indigo-500 to-pink-500 transition-all duration-1000 ease-linear shadow-xs"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
+          {autoCloseSecondsLeft > 0 && (
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-slate-100 dark:bg-slate-800">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 via-indigo-500 to-pink-500 transition-all duration-1000 ease-linear shadow-xs"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          )}
 
-          {/* Modal Header Control Bar with Countdown & Distinct Close Icon */}
+          {/* Modal Header Control Bar with Countdown & Distinct Close Icon - STRICTLY MUTUALLY EXCLUSIVE */}
           <div className="absolute top-3 right-3 flex items-center gap-2 z-20">
-            {currentCountdown > 0 && (
-              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-[11px] font-mono font-bold text-indigo-700 dark:text-indigo-300 shadow-xs">
+            {hasActiveTimer ? (
+              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-[11px] font-mono font-bold text-indigo-700 dark:text-indigo-300 shadow-xs pointer-events-none select-none">
                 <Clock className="w-3 h-3 text-indigo-500 animate-pulse" />
                 <span>{currentCountdown}s</span>
               </span>
-            )}
-            {showCloseBtn && (
-              <button
-                type="button"
-                onClick={() => setIsDismissed(true)}
-                disabled={closeSecondsLeft > 0}
-                className={`p-2 rounded-full transition-all cursor-pointer border ${
-                  closeSecondsLeft > 0
-                    ? 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400 cursor-not-allowed text-xs font-bold px-2.5'
-                    : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 shadow-md hover:scale-105 active:scale-95'
-                }`}
-                title={closeSecondsLeft > 0 ? `Please wait ${closeSecondsLeft}s` : 'Close advertisement'}
-              >
-                {closeSecondsLeft > 0 ? `Wait ${closeSecondsLeft}s` : <X className="w-4 h-4 stroke-[2.5]" />}
-              </button>
+            ) : (
+              showCloseBtn && (
+                <button
+                  type="button"
+                  onClick={() => setIsDismissed(true)}
+                  className="p-2 rounded-full transition-all cursor-pointer border bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 shadow-md hover:scale-105 active:scale-95 animate-in fade-in duration-150"
+                  title="Close advertisement"
+                >
+                  <X className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              )
             )}
           </div>
           {renderContent()}
@@ -503,7 +502,8 @@ export default function AdSlot({ placement = 'cashflow_dashboard', className = '
   // 2. FULLSCREEN OVERLAY FORMAT
   if (ad.display_format === 'fullscreen_overlay') {
     const duration = totalDuration || Number(ad.auto_close_seconds) || (autoCloseSecondsLeft > 0 ? autoCloseSecondsLeft : 6);
-    const currentCountdown = autoCloseSecondsLeft > 0 ? autoCloseSecondsLeft : closeSecondsLeft;
+    const hasActiveTimer = (closeSecondsLeft > 0) || (autoCloseSecondsLeft > 0);
+    const currentCountdown = closeSecondsLeft > 0 ? closeSecondsLeft : autoCloseSecondsLeft;
     const progressPct = duration > 0
       ? Math.max(0, Math.min(100, ((duration - (autoCloseSecondsLeft > 0 ? autoCloseSecondsLeft : 0)) / duration) * 100))
       : 100;
@@ -512,73 +512,59 @@ export default function AdSlot({ placement = 'cashflow_dashboard', className = '
       <div
         className="fixed inset-0 z-[999999] flex flex-col items-center justify-center p-4 sm:p-6 bg-slate-950/95 backdrop-blur-md select-none overflow-y-auto"
         onClick={(e) => {
-          if (e.target === e.currentTarget && closeSecondsLeft <= 0) {
+          if (e.target === e.currentTarget && !hasActiveTimer) {
             setIsDismissed(true);
           }
         }}
       >
         {/* Top Progress Bar Loader indicating time duration */}
-        <div className="fixed top-0 left-0 right-0 h-1.5 bg-white/10 z-[1000001]">
-          <div
-            className="h-full bg-gradient-to-r from-emerald-500 via-indigo-500 to-pink-500 transition-all duration-1000 ease-linear shadow-[0_0_12px_rgba(99,102,241,0.8)]"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
+        {autoCloseSecondsLeft > 0 && (
+          <div className="fixed top-0 left-0 right-0 h-1.5 bg-white/10 z-[1000001]">
+            <div
+              className="h-full bg-gradient-to-r from-emerald-500 via-indigo-500 to-pink-500 transition-all duration-1000 ease-linear shadow-[0_0_12px_rgba(99,102,241,0.8)]"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        )}
 
-        {/* Floating Top Control Bar with safe-area padding for notch/status bar */}
+        {/* Floating Top Control Bar with safe-area padding for notch/status bar - STRICTLY MUTUALLY EXCLUSIVE */}
         <div
-          className="fixed left-4 right-4 z-[1000000] flex items-center justify-between pointer-events-auto"
+          className="fixed left-4 right-4 z-[1000000] flex items-center justify-end gap-3 pointer-events-auto"
           style={{
             top: 'calc(max(env(safe-area-inset-top, 0px), 16px) + 8px)',
           }}
         >
-          {/* Timer Loader Badge */}
-          {currentCountdown > 0 ? (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/70 border border-white/20 text-white shadow-xl backdrop-blur-md">
+          {hasActiveTimer ? (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/70 border border-white/20 text-white shadow-xl backdrop-blur-md select-none pointer-events-none">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
               </span>
               <Clock className="w-3.5 h-3.5 text-indigo-400" />
               <span className="text-xs font-mono font-bold text-slate-200">
-                {closeSecondsLeft > 0 ? `Skip in ${closeSecondsLeft}s` : `Closes in ${autoCloseSecondsLeft}s`}
+                {currentCountdown}s
               </span>
             </div>
-          ) : <div />}
-
-          {/* Prominent High-Contrast Close / Skip Button */}
-          {showCloseBtn && (
-            <button
-              type="button"
-              onClick={() => setIsDismissed(true)}
-              disabled={closeSecondsLeft > 0}
-              className={`flex items-center gap-2 px-4 py-2 rounded-full font-bold text-xs tracking-wide shadow-2xl transition-all duration-150 cursor-pointer ${
-                closeSecondsLeft > 0
-                  ? 'bg-black/70 border border-white/20 text-slate-300 cursor-not-allowed opacity-80'
-                  : 'bg-white hover:bg-slate-100 text-slate-900 border border-slate-200 hover:scale-105 active:scale-95 shadow-[0_4px_20px_rgba(255,255,255,0.35)]'
-              }`}
-              title={closeSecondsLeft > 0 ? `Wait ${closeSecondsLeft}s to close` : 'Close advertisement'}
-            >
-              {closeSecondsLeft > 0 ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 text-slate-400 animate-spin" />
-                  <span>Wait {closeSecondsLeft}s</span>
-                </>
-              ) : (
-                <>
-                  <span>Close</span>
-                  <div className="w-4 h-4 rounded-full bg-slate-900 text-white flex items-center justify-center">
-                    <X className="w-3 h-3 stroke-[3]" />
-                  </div>
-                </>
-              )}
-            </button>
+          ) : (
+            showCloseBtn && (
+              <button
+                type="button"
+                onClick={() => setIsDismissed(true)}
+                className="flex items-center gap-2 px-4 py-2 rounded-full font-bold text-xs tracking-wide shadow-2xl transition-all duration-150 cursor-pointer bg-white hover:bg-slate-100 text-slate-900 border border-slate-200 hover:scale-105 active:scale-95 shadow-[0_4px_20px_rgba(255,255,255,0.35)] animate-in fade-in duration-150"
+                title="Close advertisement"
+              >
+                <span>Close</span>
+                <div className="w-4 h-4 rounded-full bg-slate-900 text-white flex items-center justify-center">
+                  <X className="w-3 h-3 stroke-[3]" />
+                </div>
+              </button>
+            )
           )}
         </div>
 
-        {/* Modal / Card Container with its own close button */}
+        {/* Modal / Card Container with its own close button ONLY if no active timer */}
         <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/10 text-center max-h-[85vh] overflow-y-auto my-auto">
-          {showCloseBtn && closeSecondsLeft <= 0 && (
+          {showCloseBtn && !hasActiveTimer && (
             <button
               type="button"
               onClick={() => setIsDismissed(true)}
