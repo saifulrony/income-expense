@@ -174,6 +174,24 @@ fun TransactionSheet(
                 }
             }
 
+            // Quick Amount Preset Chips (+50, +100, +500, +1000)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(50, 100, 500, 1000).forEach { addVal ->
+                    SuggestionChip(
+                        onClick = {
+                            val current = amountText.toDoubleOrNull() ?: 0.0
+                            val next = current + addVal
+                            amountText = if (next % 1.0 == 0.0) next.toInt().toString() else next.toString()
+                        },
+                        label = { Text("+$currencySymbol$addVal", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
             // Category Pills with Icons
             Text("CATEGORY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

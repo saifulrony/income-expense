@@ -1,7 +1,6 @@
 package com.saiful.cashflow.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,9 +16,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saiful.cashflow.data.local.TransactionEntity
@@ -49,7 +48,8 @@ fun DashboardScreen(
     onDismissAd: () -> Unit,
     onPeriodChange: (TimePeriod) -> Unit,
     onOpenAdd: (String) -> Unit,
-    onEditTransaction: (TransactionEntity) -> Unit
+    onEditTransaction: (TransactionEntity) -> Unit,
+    onDeleteTransaction: (String) -> Unit
 ) {
     val grouped = remember(transactions) {
         val df = SimpleDateFormat("EEE, dd MMM yyyy", Locale.US)
@@ -73,11 +73,12 @@ fun DashboardScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
             SummaryCard(
                 summary = summary,
+                transactions = transactions,
                 currencySymbol = currencySymbol,
                 selectedPeriod = selectedPeriod,
                 onPeriodChange = onPeriodChange,
@@ -85,7 +86,7 @@ fun DashboardScreen(
             )
         }
 
-        // Sleek Dual Quick Action Pills (matching Next.js CashFlow)
+        // Sleek Dual Quick Action Pills
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -101,7 +102,7 @@ fun DashboardScreen(
                     border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.3f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(vertical = 11.dp),
+                        modifier = Modifier.padding(vertical = 10.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -121,7 +122,7 @@ fun DashboardScreen(
                     border = BorderStroke(1.dp, RoseExpense.copy(alpha = 0.3f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(vertical = 11.dp),
+                        modifier = Modifier.padding(vertical = 10.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -173,18 +174,57 @@ fun DashboardScreen(
                 }
             }
         } else {
+            // Dual Column Ledger Header (matching Next.js RecordLedger.tsx)
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "RECORD",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1.4f)
+                        )
+                        Text(
+                            text = AppStrings.get("cashIn", lang).uppercase(),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EmeraldPrimary,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(0.8f)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = AppStrings.get("cashOut", lang).uppercase(),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = RoseExpense,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(0.8f)
+                        )
+                    }
+                }
+            }
+
             for ((dateLabel, netDay, dayItems) in grouped) {
                 item(key = "hdr_$dateLabel") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 2.dp, start = 2.dp, end = 2.dp),
+                            .padding(top = 6.dp, bottom = 1.dp, start = 2.dp, end = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = dateLabel.uppercase(),
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -203,7 +243,8 @@ fun DashboardScreen(
                         tx = tx,
                         currencySymbol = currencySymbol,
                         lang = lang,
-                        onClick = { onEditTransaction(tx) }
+                        onClick = { onEditTransaction(tx) },
+                        onSwipeDelete = { onDeleteTransaction(tx.id) }
                     )
                 }
             }

@@ -1,5 +1,6 @@
 package com.saiful.cashflow.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,12 +12,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saiful.cashflow.data.local.TransactionEntity
 import com.saiful.cashflow.ui.components.formatMoney
+import com.saiful.cashflow.ui.components.parseHexColor
 import com.saiful.cashflow.ui.theme.EmeraldPrimary
 import com.saiful.cashflow.ui.theme.RoseExpense
 
@@ -39,10 +43,13 @@ fun AnalyticsScreen(
         list.groupBy { it.categoryName }
             .map { (catName, items) ->
                 val sum = items.sumOf { it.amount }
-                Triple(catName, sum, (sum / total).toFloat())
+                val col = parseHexColor(items.firstOrNull()?.categoryColor, if (selectedType == "income") EmeraldPrimary else RoseExpense)
+                Triple(catName, sum, Pair((sum / total).toFloat(), col))
             }
             .sortedByDescending { it.second }
     }
+
+    val selectedTotal = if (selectedType == "income") totalIn else totalOut
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -72,18 +79,8 @@ fun AnalyticsScreen(
                         )
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(
-                            text = "In: $currencySymbol${formatMoney(totalIn, lang)}",
-                            color = EmeraldPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
-                        Text(
-                            text = "Out: $currencySymbol${formatMoney(totalOut, lang)}",
-                            color = RoseExpense,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
+                        Text("In: $currencySymbol${formatMoney(totalIn, lang)}", color = EmeraldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Out: $currencySymbol${formatMoney(totalOut, lang)}", color = RoseExpense, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }
@@ -91,28 +88,65 @@ fun AnalyticsScreen(
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = selectedType == "expense",
-                    onClick = { selectedType = "expense" },
-                    label = { Text("Expense Breakdown") }
-                )
-                FilterChip(
-                    selected = selectedType == "income",
-                    onClick = { selectedType = "income" },
-                    label = { Text("Income Breakdown") }
-                )
+                FilterChip(selected = selectedType == "expense", onClick = { selectedType = "expense" }, label = { Text("Expense Breakdown") })
+                FilterChip(selected = selectedType == "income", onClick = { selectedType = "income" }, label = { Text("Income Breakdown") })
+            }
+        }
+
+        // Native Canvas Donut Chart
+        if (breakdown.isNotEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.size(160.dp)) {
+                            var startAngle = -90f
+                            val strokeW = 28.dp.toPx()
+                            for ((_, _, pair) in breakdown) {
+                                val (pct, col) = pair
+                                val sweep = (pct * 360f).coerceAtLeast(2f)
+                                drawArc(
+                                    color = col,
+                                    startAngle = startAngle,
+                                    sweepAngle = sweep - 2f,
+                                    useCenter = false,
+                                    style = Stroke(width = strokeW, cap = StrokeCap.Butt)
+                                )
+                                startAngle += sweep
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = if (selectedType == "income") "TOTAL IN" else "TOTAL OUT",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "$currencySymbol${formatMoney(selectedTotal, lang)}",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+                }
             }
         }
 
         if (breakdown.isEmpty()) {
             item {
-                Text(
-                    text = "No $selectedType records to analyze",
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
+                Text("No $selectedType records to analyze", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            items(breakdown) { (catName, sum, pct) ->
+            items(breakdown) { (catName, sum, pair) ->
+                val (pct, col) = pair
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
@@ -129,17 +163,14 @@ fun AnalyticsScreen(
                                 text = "$currencySymbol${formatMoney(sum, lang)} (${(pct * 100).toInt()}%)",
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selectedType == "income") EmeraldPrimary else RoseExpense,
+                                color = col,
                                 fontSize = 13.sp
                             )
                         }
                         LinearProgressIndicator(
                             progress = { pct },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = if (selectedType == "income") EmeraldPrimary else RoseExpense,
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                            color = col,
                             trackColor = Color.Gray.copy(alpha = 0.15f)
                         )
                     }
@@ -147,6 +178,6 @@ fun AnalyticsScreen(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(72.dp)) }
+        item { Spacer(modifier = Modifier.height(92.dp)) }
     }
 }

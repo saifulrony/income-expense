@@ -277,7 +277,8 @@ private fun CashFlowMainShell(vm: CashFlowViewModel) {
                             onDismissAd = vm::dismissAd,
                             onPeriodChange = vm::setPeriod,
                             onOpenAdd = { type -> editingTx = null; sheetInitialType = type; showSheet = true },
-                            onEditTransaction = { tx -> editingTx = tx; sheetInitialType = tx.type; showSheet = true }
+                            onEditTransaction = { tx -> editingTx = tx; sheetInitialType = tx.type; showSheet = true },
+                            onDeleteTransaction = vm::deleteTransaction
                         )
                         AppRoute.HISTORY -> HistoryScreen(
                             transactions = accountTxs,
