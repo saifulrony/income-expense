@@ -1,4 +1,4 @@
-#Tue Dec 08 01:11:40 BDT 2026
+#Tue Dec 08 05:21:10 BDT 2026
 base.0=/home/saiful/projects/income-expense/native-android/app/build/intermediates/dex/debug/mergeExtDexDebug/classes.dex
 base.1=/home/saiful/projects/income-expense/native-android/app/build/intermediates/dex/debug/mergeProjectDexDebug/0/classes.dex
 base.2=/home/saiful/projects/income-expense/native-android/app/build/intermediates/dex/debug/mergeProjectDexDebug/12/classes.dex

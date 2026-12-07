@@ -3,6 +3,7 @@ package com.saiful.cashflow.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -10,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -19,10 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.saiful.cashflow.ui.PeriodSummary
 import com.saiful.cashflow.ui.TimePeriod
 import com.saiful.cashflow.ui.i18n.AppStrings
-import com.saiful.cashflow.ui.theme.EmeraldPrimary
-import com.saiful.cashflow.ui.theme.EmeraldSoftBg
-import com.saiful.cashflow.ui.theme.RoseExpense
-import com.saiful.cashflow.ui.theme.RoseSoftBg
+import com.saiful.cashflow.ui.theme.*
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -36,37 +35,62 @@ fun SummaryCard(
     modifier: Modifier = Modifier
 ) {
     val isPositive = summary.netBalance >= 0
-    val cardBg = if (isPositive) EmeraldSoftBg else RoseSoftBg
-    val borderColor = if (isPositive) Color(0xFFBBF7D0) else Color(0xFFFECDD3)
+    val isDark = MaterialTheme.colorScheme.background.red < 0.2f
+
+    val gradientColors = if (isDark) {
+        if (isPositive) listOf(Color(0xFF062E22), Color(0xFF0B1F1B))
+        else listOf(Color(0xFF330D19), Color(0xFF1F0C14))
+    } else {
+        if (isPositive) listOf(Color(0xFFECFDF5), Color(0xFFF0FDF4))
+        else listOf(Color(0xFFFFF1F2), Color(0xFFFFF5F6))
+    }
+
+    val borderColor = if (isDark) {
+        if (isPositive) Color(0xFF065F46) else Color(0xFF881337)
+    } else {
+        if (isPositive) EmeraldBorder else RoseBorder
+    }
+
     val accentColor = if (isPositive) EmeraldPrimary else RoseExpense
+    val labelMuted = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
 
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = cardBg),
-        border = BorderStroke(1.dp, borderColor)
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(1.dp, borderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(
+            modifier = Modifier
+                .background(Brush.verticalGradient(gradientColors))
+                .padding(horizontal = 12.dp, vertical = 12.dp)
+        ) {
+            // Precision Segmented Period Pill Track
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (isDark) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.65f))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 for (period in TimePeriod.entries) {
                     val active = period == selectedPeriod
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(7.dp))
                             .background(if (active) accentColor else Color.Transparent)
                             .clickable { onPeriodChange(period) }
-                            .padding(vertical = 7.dp),
+                            .padding(vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = AppStrings.get(period.labelKey, lang),
                             fontSize = 11.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (active) Color.White else Color(0xFF334155),
+                            color = if (active) Color.White else labelMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -74,30 +98,52 @@ fun SummaryCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = borderColor.copy(alpha = 0.7f))
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
+            // 3-Column Summary Cockpit with vertical hairline dividers
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 SummaryMetricColumn(
                     label = AppStrings.get("cashIn", lang),
                     value = "$currencySymbol${formatMoney(summary.totalIncome, lang)}",
-                    valueColor = EmeraldPrimary,
+                    valueColor = if (isDark) EmeraldVibrant else EmeraldPrimary,
+                    labelColor = labelMuted,
                     modifier = Modifier.weight(1f)
                 )
+
+                VerticalDivider(
+                    modifier = Modifier.fillMaxHeight().padding(vertical = 4.dp),
+                    thickness = 1.dp,
+                    color = borderColor.copy(alpha = 0.6f)
+                )
+
                 SummaryMetricColumn(
                     label = AppStrings.get("cashOut", lang),
                     value = "$currencySymbol${formatMoney(summary.totalExpense, lang)}",
-                    valueColor = RoseExpense,
+                    valueColor = if (isDark) Color(0xFFFB7185) else RoseExpense,
+                    labelColor = labelMuted,
                     modifier = Modifier.weight(1f)
                 )
+
+                VerticalDivider(
+                    modifier = Modifier.fillMaxHeight().padding(vertical = 4.dp),
+                    thickness = 1.dp,
+                    color = borderColor.copy(alpha = 0.6f)
+                )
+
                 SummaryMetricColumn(
                     label = AppStrings.get("balance", lang),
                     value = "${if (summary.netBalance < 0) "-" else ""}$currencySymbol${formatMoney(kotlin.math.abs(summary.netBalance), lang)}",
-                    valueColor = if (isPositive) EmeraldPrimary else RoseExpense,
+                    valueColor = if (isPositive) {
+                        if (isDark) EmeraldVibrant else EmeraldPrimary
+                    } else {
+                        if (isDark) Color(0xFFFB7185) else RoseExpense
+                    },
+                    labelColor = labelMuted,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -110,10 +156,11 @@ private fun SummaryMetricColumn(
     label: String,
     value: String,
     valueColor: Color,
+    labelColor: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.padding(horizontal = 4.dp),
+        modifier = modifier.padding(horizontal = 4.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -121,11 +168,11 @@ private fun SummaryMetricColumn(
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.6.sp,
-            color = Color(0xFF475569),
+            color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
             fontSize = 14.sp,

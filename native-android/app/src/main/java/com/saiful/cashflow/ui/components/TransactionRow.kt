@@ -4,11 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -36,35 +32,39 @@ fun TransactionRow(
     modifier: Modifier = Modifier
 ) {
     val isIncome = tx.type == "income"
-    val accent = if (isIncome) EmeraldPrimary else RoseExpense
-    val timeStr = SimpleDateFormat("MMM dd, hh:mm a", Locale.US).format(Date(tx.dateEpochMs))
+    val amountColor = if (isIncome) EmeraldPrimary else RoseExpense
+    val catColor = parseHexColor(tx.categoryColor, amountColor)
+    val catIcon = categoryIconFor(tx.categoryName, tx.type)
+    val timeStr = SimpleDateFormat("hh:mm a", Locale.US).format(Date(tx.dateEpochMs))
 
-    Card(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() },
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        shadowElevation = 0.5.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.12f)),
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(catColor.copy(alpha = 0.13f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (isIncome) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                    imageVector = catIcon,
                     contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(18.dp)
+                    tint = catColor,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -74,11 +74,12 @@ fun TransactionRow(
                 Text(
                     text = tx.categoryName,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 val subtitle = buildString {
                     if (tx.note.isNotBlank()) {
                         append(tx.note)
@@ -91,27 +92,28 @@ fun TransactionRow(
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "${if (isIncome) "+" else "-"}$currencySymbol${formatMoney(tx.amount, lang)}",
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    color = accent,
+                    color = amountColor,
                     maxLines = 1
                 )
                 if (!tx.isSynced) {
                     Text(
-                        text = "Pending sync",
+                        text = "Syncing",
                         fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = Color(0xFFD97706)
                     )
                 }
