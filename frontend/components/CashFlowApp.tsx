@@ -1008,6 +1008,7 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
               className="app-content-canvas relative z-10 max-w-md lg:max-w-5xl mx-auto px-4 lg:px-8 pt-4 pb-24 lg:pb-10 rounded-[22px]"
               style={{ borderRadius: '22px' }}
             >
+              <div key={currentTab} className="view-fade-slide gpu-layer">
               {currentTab === 'dashboard' && (
                 <DashboardView
                   summary={summary}
@@ -1179,6 +1180,7 @@ export default function CashFlowApp({ initialTab = 'dashboard' }: CashFlowAppPro
                   onBack={() => handleSelectTab('dashboard')}
                 />
               )}
+              </div>
             </main>
 
             {/* Add / Edit Transaction Modal */}

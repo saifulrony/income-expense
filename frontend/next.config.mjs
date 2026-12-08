@@ -4,6 +4,10 @@ const isExport = process.env.NEXT_EXPORT === 'true';
 const nextConfig = {
   distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
   ...(isExport ? { output: 'export' } : {}),
+  poweredByHeader: false,
+  experimental: {
+    optimizePackageImports: ['lucide-react'],
+  },
   images: {
     unoptimized: true,
   },
