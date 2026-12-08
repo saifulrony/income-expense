@@ -75,6 +75,10 @@ class PrefsManager(context: Context) {
         get() = prefs.getString("theme_mode", "system") ?: "system"
         set(value) = prefs.edit().putString("theme_mode", value).apply()
 
+    var bottomBarStyle: String
+        get() = prefs.getString("bottom_bar_style", "floating") ?: "floating"
+        set(value) = prefs.edit().putString("bottom_bar_style", value).apply()
+
     fun getCurrencySymbol(): String = when (currencyCode.uppercase()) {
         "BDT" -> "৳"
         "INR" -> "₹"

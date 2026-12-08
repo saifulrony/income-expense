@@ -53,16 +53,36 @@ val RICH_THEMES = listOf(
     ThemeMeta("system", "System Auto", "Adaptive", "Automatically matches device light/dark", Color(0xFFE2E8F0), Color.White, Color(0xFF059669))
 )
 
+data class NavStyleMeta(
+    val id: String,
+    val name: String,
+    val badge: String,
+    val desc: String
+)
+
+val NAV_STYLES = listOf(
+    NavStyleMeta("floating", "Floating Pill", "Dribbble", "Elevated rounded floating dock with center (+)"),
+    NavStyleMeta("curved_hole", "Curved Hole", "Flutter Nav", "Organic curved cutout cradling floating (+) orb"),
+    NavStyleMeta("fab", "Raised FAB", "Classic", "Standard bottom tabs with raised center (+) orb"),
+    NavStyleMeta("pill", "Active Pill", "Modern", "Capsule highlight around the active tab"),
+    NavStyleMeta("indicator", "Top Indicator", "Linear", "Crisp emerald bar above the active tab"),
+    NavStyleMeta("dot", "Minimal Dot", "Clean", "Icons only with a dot below the active tab"),
+    NavStyleMeta("inout", "In / Out Dock", "Quick Entry", "Full-width Cash In & Cash Out action buttons"),
+    NavStyleMeta("compact", "Compact Slim", "Minimal", "Ultra-slim bar for maximum screen space")
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     prefs: PrefsManager,
     themeMode: String,
+    bottomBarStyle: String,
     languageCode: String,
     isPro: Boolean,
     pendingSyncCount: Int,
     isSyncing: Boolean,
     onThemeChange: (String) -> Unit,
+    onBottomBarStyleChange: (String) -> Unit,
     onLanguageChange: (String) -> Unit,
     onCurrencyChange: (String) -> Unit,
     onApiUrlChange: (String) -> Unit,
@@ -75,6 +95,7 @@ fun SettingsScreen(
     var apiUrlInput by remember { mutableStateOf(prefs.apiBaseUrl) }
     var showPinDialog by remember { mutableStateOf(false) }
     var showThemeSheet by remember { mutableStateOf(false) }
+    var showNavStyleSheet by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
     var hasPin by remember { mutableStateOf(!prefs.securityPin.isNullOrBlank()) }
     var selectedCurrency by remember { mutableStateOf(prefs.currencyCode) }
@@ -83,6 +104,9 @@ fun SettingsScreen(
 
     val activeThemeMeta = remember(themeMode) {
         RICH_THEMES.find { it.id == themeMode } ?: RICH_THEMES.last()
+    }
+    val activeNavMeta = remember(bottomBarStyle) {
+        NAV_STYLES.find { it.id == bottomBarStyle } ?: NAV_STYLES.first()
     }
 
     Column(
@@ -160,6 +184,41 @@ fun SettingsScreen(
                         }
                         Text(activeThemeMeta.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                         Text("8 Themes • Tap for live preview", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        // Bottom Navigation Style Card
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { showNavStyleSheet = true },
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp, 40.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.ViewCarousel, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Column {
+                        Text("Bottom Navigation Style", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(activeNavMeta.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        Text("8 Styles • Tap to customize dock", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -328,6 +387,72 @@ fun SettingsScreen(
                                             Text("Active ✓", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showNavStyleSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showNavStyleSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Bottom Navigation Style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                        Text("Instant live dock switching", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { showNavStyleSheet = false }) { Text("Done", fontWeight = FontWeight.Bold) }
+                }
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 460.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(NAV_STYLES, key = { it.id }) { item ->
+                        val selected = bottomBarStyle == item.id
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onBottomBarStyleChange(item.id) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.09f) else MaterialTheme.colorScheme.background,
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(item.name, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) {
+                                            Text(item.badge, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                                        }
+                                    }
+                                    Text(item.desc, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (selected) {
+                                    Text("Active ✓", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }

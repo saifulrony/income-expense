@@ -111,6 +111,7 @@ private fun CashFlowMainShell(vm: CashFlowViewModel) {
     val selectedPeriod by vm.selectedPeriod.collectAsState()
     val currencySymbol by vm.currencySymbol.collectAsState()
     val themeMode by vm.themeMode.collectAsState()
+    val bottomBarStyle by vm.bottomBarStyle.collectAsState()
     val lang by vm.languageCode.collectAsState()
     val isPro by vm.isPro.collectAsState()
     val activeAd by vm.activeAd.collectAsState()
@@ -308,11 +309,13 @@ private fun CashFlowMainShell(vm: CashFlowViewModel) {
                         AppRoute.SETTINGS -> SettingsScreen(
                             prefs = vm.prefs,
                             themeMode = themeMode,
+                            bottomBarStyle = bottomBarStyle,
                             languageCode = lang,
                             isPro = isPro,
                             pendingSyncCount = pendingCount,
                             isSyncing = isSyncing,
                             onThemeChange = vm::updateTheme,
+                            onBottomBarStyleChange = vm::updateBottomBarStyle,
                             onLanguageChange = vm::updateLanguage,
                             onCurrencyChange = vm::updateCurrency,
                             onApiUrlChange = vm::updateApiUrl,
@@ -329,11 +332,12 @@ private fun CashFlowMainShell(vm: CashFlowViewModel) {
             // Floating Dribbble Bottom Dock
             FloatingBottomDock(
                 currentRoute = currentRoute,
+                style = bottomBarStyle,
                 lang = lang,
                 onSelectRoute = { currentRoute = it },
-                onQuickAdd = {
+                onQuickAdd = { type ->
                     editingTx = null
-                    sheetInitialType = "expense"
+                    sheetInitialType = type
                     showSheet = true
                 },
                 modifier = Modifier.align(Alignment.BottomCenter)

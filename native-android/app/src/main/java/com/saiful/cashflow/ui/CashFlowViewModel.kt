@@ -46,6 +46,9 @@ class CashFlowViewModel(application: Application) : AndroidViewModel(application
     private val _themeMode = MutableStateFlow(prefs.themeMode)
     val themeMode: StateFlow<String> = _themeMode.asStateFlow()
 
+    private val _bottomBarStyle = MutableStateFlow(prefs.bottomBarStyle)
+    val bottomBarStyle: StateFlow<String> = _bottomBarStyle.asStateFlow()
+
     private val _languageCode = MutableStateFlow(prefs.languageCode)
     val languageCode: StateFlow<String> = _languageCode.asStateFlow()
 
@@ -286,6 +289,11 @@ class CashFlowViewModel(application: Application) : AndroidViewModel(application
     fun updateTheme(mode: String) {
         prefs.themeMode = mode
         _themeMode.value = mode
+    }
+
+    fun updateBottomBarStyle(style: String) {
+        prefs.bottomBarStyle = style
+        _bottomBarStyle.value = style
     }
 
     fun updateLanguage(lang: String) {
